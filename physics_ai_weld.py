@@ -40,9 +40,18 @@ def generate_synthetic_data(num_samples, condition='R0'):
         yield_strain = yield_stress / E
         
         # Physics piecewise function: Linear elastic region, then plastic hardening region
+# =============================================================================
+#         stress = np.where(strain <= yield_strain,
+#                           E * strain, 
+#                           yield_stress + K * (strain - yield_strain)**n)
+# Physics piecewise function: Linear elastic region, then plastic hardening region
+        # Prevent negative values before applying the fractional power to avoid RuntimeWarning
+        plastic_strain = np.maximum(0.0, strain - yield_strain)
+        
         stress = np.where(strain <= yield_strain,
                           E * strain, 
-                          yield_stress + K * (strain - yield_strain)**n)
+                          yield_stress + K * (plastic_strain)**n)
+# =============================================================================
         
         curves.append(stress)
         
