@@ -182,11 +182,75 @@ def predict_R2_zero_shot(model, strain_ref):
     
     plt.tight_layout()
     plt.show()
+# ==========================================
+# CUSTOM USER INFERENCE (TEST DIFFERENT R0 VALUES)
+# ==========================================
+def predict_custom_weld(model, strain_ref, custom_yield_R0, custom_K_R0=2500):
+    print(f"\nTesting Custom R0 Input -> Yield: {custom_yield_R0} MPa, K: {custom_K_R0}")
+    
+    # 1. Mathematically construct the custom R0 curve based on your inputs
+    E = 200000  # Standard Young's Modulus for Maraging Steel
+    n = 0.45    # Standard hardening exponent
+    yield_strain = custom_yield_R0 / E
+    
+    plastic_strain = np.maximum(0.0, strain_ref - yield_strain)
+    test_R0_np = np.where(strain_ref <= yield_strain,
+                          E * strain_ref, 
+                          custom_yield_R0 + custom_K_R0 * (plastic_strain)**n).astype(np.float32)
+    
+    # Convert to PyTorch Tensor (Shape:[1, 100])
+    test_R0_tensor = torch.tensor(test_R0_np).unsqueeze(0)
+    
+    # 2. Apply the AI Latent Space Degradation Operator
+    model.eval()
+    with torch.no_grad():
+        latent_R0 = model.encoder(test_R0_tensor)
+        
+        # Apply the degradation ratio (1366/1550 from your baseline physics)
+        degradation_factor = 1366.0 / 1550.0 
+        latent_R2 = latent_R0 * degradation_factor
+        
+        # Decode into the predicted R2 curve
+        pred_R2 = model.decoder(latent_R2)
+        
+    pred_R2_np = pred_R2.numpy().flatten()
+    
+    # 3. Plot the Custom R0 and Predicted R2
+    plt.figure(figsize=(10, 6))
+    plt.plot(strain_ref * 1e6, test_R0_np, label=f'Custom Input R0 (Yield={custom_yield_R0} MPa)', color='blue', linewidth=2)
+    plt.plot(strain_ref * 1e6, pred_R2_np, label='AI Predicted R2 (Degraded)', color='red', linestyle='--', linewidth=2.5)
+    
+    plt.title(f'Zero-Shot R2 Prediction for Custom R0 = {custom_yield_R0} MPa', fontsize=14, fontweight='bold')
+    plt.xlabel('Strain in microstrain', fontsize=12)
+    plt.ylabel('Stress in MPa', fontsize=12)
+    plt.grid(True, linestyle=':', alpha=0.7)
+    plt.legend(loc='lower right', fontsize=11)
+    
+    plt.tight_layout()
+    plt.show()
 
 # ==========================================
 # 5. EXECUTE PIPELINE
 # ==========================================
+# =============================================================================
+# if __name__ == "__main__":
+# ==========================================
+# 5. EXECUTE PIPELINE
+# ==========================================
 if __name__ == "__main__":
+    # 1. Train the model on the baseline R0 distribution
+    trained_model, strain_domain = train_model()
+    
+    # 2. Run the original Zero-Shot test (to get the R^2 and RMSE metrics)
+    predict_R2_zero_shot(trained_model, strain_domain)
+    
+    # 3. TEST CUSTOM R0 VALUES HERE!
+    # Let's test a weaker parent weld (Yield = 1480 MPa)
+    predict_custom_weld(trained_model, strain_domain, custom_yield_R0=1480, custom_K_R0=2400)
+    
+    # Let's test a very strong parent weld (Yield = 1620 MPa)
+    predict_custom_weld(trained_model, strain_domain, custom_yield_R0=1620, custom_K_R0=2600)
+# =============================================================================
     # Train the model on R0 only
     trained_model, strain_domain = train_model()
     
