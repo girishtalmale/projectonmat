@@ -142,8 +142,22 @@ def predict_R2_zero_shot(model, strain_ref):
         # Step B: INNOVATION - The Virtual Weld Degradation Operator
         # We know from your table Yield drops from 1550 to 1366 (ratio ~0.881)
         # We apply this metallurgical degradation directly in the learned latent space
-        degradation_factor = 1366.0 / 1550.0 
-        latent_R2 = latent_R0 * degradation_factor
+# =============================================================================
+#         degradation_factor = 1366.0 / 1550.0 
+#         latent_R2 = latent_R0 * degradation_factor
+        # Step B: INNOVATION - Vectorized Virtual Weld Degradation Operator (Yield + UTS)
+        # R0 Yield = 1550, R2 Yield = 1366 -> Factor: 0.881
+        # R0 UTS = 1585, R2 UTS = 1448 -> Factor: 0.913
+        factor_YS = 1366.0 / 1550.0
+        factor_UTS = 1448.0 / 1585.0
+        
+        # 16-dimensional Latent DNA को दो हिस्सों में बाँटें (Decoupling Physics)
+        # पहले 8 डायमेंशन Yield (शुरुआती ताकत) को कंट्रोल करते हैं
+        # आखिरी 8 डायमेंशन UTS (Hardening/प्लास्टिक फ्लो) को कंट्रोल करते हैं
+        latent_R2 = latent_R0.clone()
+        latent_R2[:, :8] = latent_R0[:, :8] * factor_YS   # Yield हिस्से पर 0.88 का प्रभाव
+        latent_R2[:, 8:] = latent_R0[:, 8:] * factor_UTS  # UTS हिस्से पर 0.91 का प्रभाव
+# =============================================================================
         
         # Step C: Decode the degraded latent vector into the new R2 curve
         pred_R2 = model.decoder(latent_R2)
