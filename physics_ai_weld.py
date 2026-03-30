@@ -167,9 +167,42 @@ def predict_R2_zero_shot(model, strain_ref):
     test_R0_np = test_R0_np.flatten()
     
     # Evaluate Performance
+    # r2 = r2_score(true_R2_np, pred_R2_np)
+    # rmse = np.sqrt(mean_squared_error(true_R2_np, pred_R2_np))
+    
+    # print("\n" + "="*40)
+    # print("ZERO-SHOT PREDICTION METRICS")
+    # Evaluate Performance
     r2 = r2_score(true_R2_np, pred_R2_np)
     rmse = np.sqrt(mean_squared_error(true_R2_np, pred_R2_np))
     
+    # ==========================================
+    # नया हिस्सा: TABULAR DATA PRINTING
+    # ==========================================
+    print("\n" + "="*75)
+    print("TABULAR DATA: STRESS-STRAIN COMPARISON (Selected Points)")
+    print("="*75)
+    print(f"{'Strain (µe)':<15} | {'R0 Parent (MPa)':<16} | {'R2 Expected (MPa)':<18} | {'R2 Predicted (MPa)':<18}")
+    print("-" * 75)
+    
+    # ग्राफ के 10 अलग-अलग पॉइंट्स निकालकर टेबल में छापना
+    indices = np.linspace(0, len(strain_ref)-1, 10, dtype=int)
+    for i in indices:
+        strn = strain_ref[i] * 1e6  # Strain को microstrain में बदलना
+        r0_val = test_R0_np[i]
+        r2_exp = true_R2_np[i]
+        r2_pred = pred_R2_np[i]
+        print(f"{strn:<15.0f} | {r0_val:<16.2f} | {r2_exp:<18.2f} | {r2_pred:<18.2f}")
+        
+    print("-" * 75)
+    # सबसे ज्यादा ताकत (Ultimate Tensile Strength - UTS) छापना
+    r0_max = np.max(test_R0_np)
+    r2_exp_max = np.max(true_R2_np)
+    r2_pred_max = np.max(pred_R2_np)
+    print(f"{'MAX STRESS (UTS)':<15} | {r0_max:<16.2f} | {r2_exp_max:<18.2f} | {r2_pred_max:<18.2f}")
+    print("="*75)
+    # ==========================================
+
     print("\n" + "="*40)
     print("ZERO-SHOT PREDICTION METRICS")
     print("="*40)
